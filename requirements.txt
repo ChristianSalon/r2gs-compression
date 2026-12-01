@@ -5,6 +5,7 @@ torchvision==0.21.0+cu126
 numpy
 scikit-image
 xrmreader
+pyvista
 
 -r thirdparty/r2_gaussian/requirements.txt
 -r thirdparty/TIGRE/Python/requirements.txt
