@@ -48,11 +48,6 @@ CASES=(
   "egg1"
 )
 
-# Capture stdout and stderr to files
-LOG_DIR="output/logs"
-mkdir -p "${LOG_DIR}"
-exec > >(tee -a "${LOG_DIR}/train_stdout.log") 2> >(tee -a "${LOG_DIR}/train_stderr.log" >&2)
-
 nvidia-smi
 
 # Train dataset using R2 gaussian
