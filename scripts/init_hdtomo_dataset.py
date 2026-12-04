@@ -16,12 +16,13 @@ def get_scanner_metadata(proj_metadata: dict[str, Any], vol_metadata: dict[str, 
 
     # Convert pixel size from micrometers to millimeters
     proj_pixel_size_mm = float(proj_metadata["pixel_size"]) / 1000.0
-    n_det = [int(proj_metadata["image_width"]), int(proj_metadata["image_height"])]
+    n_det = [int(proj_metadata["image_height"]), int(proj_metadata["image_width"])]
     s_det = [round(n_det[0] * proj_pixel_size_mm, 4), round(n_det[1] * proj_pixel_size_mm, 4)]
 
     vol_pixel_size_mm = float(vol_metadata["pixel_size"]) / 1000.0
+    # (Y, X, Z)
     volume_shape = np.array(
-        [vol_metadata["image_width"], vol_metadata["image_height"], vol_metadata["number_of_images"]]
+        [vol_metadata["image_height"], vol_metadata["image_width"], vol_metadata["number_of_images"]]
     )
     n_voxel = np.array([256, 256, 256])
     resampling_factor = volume_shape / n_voxel
@@ -87,10 +88,10 @@ def main() -> None:
     projections = xrmreader.negative_logarithm(projections)
     print(f"Projections shape: {projections.shape}")
 
-    # Read the 3D reconstructed volume
+    # Read the 3D reconstructed volume (Z, Y, X)
     volume = xrmreader.read_txrm(args.volume)
-    #  (X, Y, Z)
-    volume = volume.transpose(2, 1, 0)
+    # (Y, X, Z)
+    volume = volume.transpose(1, 2, 0)
 
     # Read the corresponding angles in radians
     angles = proj_metadata["thetas"]
@@ -159,7 +160,7 @@ def main() -> None:
 
     r2_metadata = {
         "scanner": scanner_metadata,
-        "bbox": bounding_box,
+        "bbox": [[-1, -1, -1], [1, 1, 1]],
         "proj_train": [
             {"file_path": f"proj_train/proj_train_{i}.npy", "angle": float(a)} for i, a in enumerate(train_angles)
         ],
