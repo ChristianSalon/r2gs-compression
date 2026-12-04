@@ -11,13 +11,30 @@ export TMPDIR="${SCRATCHDIR}"
 
 WORK_SRC="${PBS_O_WORKDIR:-$HOME/r2gs-compression}"
 
+RUN_TIMESTAMP=$(date +"%Y%m%d_%H%M%S")
+OUTPUT_DIR="${WORK_SRC}/output/${RUN_TIMESTAMP}"
+
 cleanup() {
   local exit_code=$?
   trap - EXIT TERM
 
-  if [ -n "${SCRATCHDIR:-}" ] && [ -d "${SCRATCHDIR}/output" ]; then
-    mkdir -p "${WORK_SRC}/output"
-    cp -r "${SCRATCHDIR}/output/." "${WORK_SRC}/output/" || true
+  local scratch_run_dir="${SCRATCHDIR}/output/${RUN_TIMESTAMP}"
+  local zip_file="${SCRATCHDIR}/output_${RUN_TIMESTAMP}.zip"
+
+  if [ -d "${scratch_run_dir}" ]; then
+    (
+      cd "${scratch_run_dir}" &&
+      zip -r "${zip_file}" .
+    ) || echo "ZIP creation failed, copying uncompressed output"
+
+    mkdir -p "${OUTPUT_DIR}"
+    cp -r "${scratch_run_dir}/." "${OUTPUT_DIR}/"
+
+    if [ -f "${zip_file}" ]; then
+      cp "${zip_file}" "${OUTPUT_DIR}/"
+    fi
+
+    echo "Output saved to: ${OUTPUT_DIR}"
   fi
 
   clean_scratch || true
@@ -53,7 +70,7 @@ nvidia-smi
 # Train dataset using R2 gaussian
 for case in "${CASES[@]}"; do
   src_dir="input/init_data/${case}"
-  model_dir="output/r2_gaussian/${case}"
+  model_dir="output/${RUN_TIMESTAMP}/${case}"
 
   echo "R2 gaussian training case: ${case}"
   python thirdparty/r2_gaussian/train.py -s "${src_dir}" -m "${model_dir}"
@@ -75,7 +92,7 @@ RATIOS=(
 for case in "${CASES[@]}"; do
   for ratio in "${RATIOS[@]}"; do
     src_dir="input/init_data/${case}"
-    model_dir="output/r2_gaussian/${case}"
+    model_dir="output/${RUN_TIMESTAMP}/${case}"
 
     prune_ratio=$(awk -v r="${ratio}" 'BEGIN { printf "%.2g", r / 100 }')
     
@@ -94,7 +111,7 @@ done
 # Compact using PUP using multi-round prune refine
 for case in "${CASES[@]}"; do
   src_dir="input/init_data/${case}"
-  model_dir="output/r2_gaussian/${case}"
+  model_dir="output/${RUN_TIMESTAMP}/${case}"
   
   echo "PUP training case: 80_50 with no refinement: ${case}"
   python src/train.py -s "${src_dir}" -m "${model_dir}" --prune_ratios 0.8 0.5 --scene_file_name "point_cloud_pup_80_50.pickle" --volume_file_name "vol_pred_pup_80_50.npy"
