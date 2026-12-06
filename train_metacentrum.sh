@@ -1,7 +1,7 @@
 
 #!/bin/bash
 #PBS -N r2gs_compression_train
-#PBS -l select=1:ncpus=4:mem=16gb:scratch_local=400gb:ngpus=1:gpu_mem=40gb
+#PBS -l select=1:ncpus=4:mem=32gb:scratch_local=400gb:ngpus=1:gpu_mem=40gb
 #PBS -l walltime=12:00:00
 
 set -euo pipefail
@@ -123,3 +123,6 @@ for case in "${CASES[@]}"; do
   python src/eval.py -i "${model_dir}/point_cloud/iteration_30000/vol_pred_pup_80_50_refine.npy" -gt "${model_dir}/point_cloud/iteration_30000/vol_gt.npy"
   python src/print_gaussians.py -i "${model_dir}/point_cloud/iteration_30000/point_cloud_pup_80_50_refine.pickle"
 done
+
+echo "Training complete"
+exit 0
