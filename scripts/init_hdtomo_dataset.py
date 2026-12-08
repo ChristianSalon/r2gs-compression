@@ -10,30 +10,29 @@ import xrmreader
 from scipy.ndimage import zoom
 
 
-def get_scanner_metadata(proj_metadata: dict[str, Any], vol_metadata: dict[str, Any]) -> dict[str, Any]:
-    dso = float(abs(proj_metadata["source_isocenter_distance"]))
-    dsd = float(dso + abs(proj_metadata["detector_isocenter_distance"]))
+def get_scanner_metadata(metadata: dict[str, Any], vol_shape: list[int], vol_zoom: list[float]) -> dict[str, Any]:
+    dso = float(abs(metadata["source_isocenter_distance"]))
+    ddo = float(abs(metadata["detector_isocenter_distance"]))
+    dsd = dso + ddo
 
-    # Convert pixel size from micrometers to millimeters
-    proj_pixel_size_mm = float(proj_metadata["pixel_size"]) / 1000.0
-    n_det = [int(proj_metadata["image_height"]), int(proj_metadata["image_width"])]
-    s_det = [round(n_det[0] * proj_pixel_size_mm, 4), round(n_det[1] * proj_pixel_size_mm, 4)]
+    magnification = (dso + ddo) / dso
 
-    vol_pixel_size_mm = float(vol_metadata["pixel_size"]) / 1000.0
-    # (Y, X, Z)
-    volume_shape = np.array(
-        [vol_metadata["image_height"], vol_metadata["image_width"], vol_metadata["number_of_images"]]
-    )
-    n_voxel = np.array([256, 256, 256])
-    resampling_factor = volume_shape / n_voxel
-
-    # Physical size of one voxel
-    d_voxel = np.array(resampling_factor * vol_pixel_size_mm)
+    # Volume data is stored as (Z, Y, X)
+    # pixel_size is the physical size of one voxel in um
+    d_voxel = float(metadata["pixel_size"]) / 1000.0
+    # Volume size
+    n_voxel = np.array(vol_shape)
     # Physical volume size
-    s_voxel = n_voxel * d_voxel
+    s_voxel = n_voxel * (d_voxel / np.array(vol_zoom))
+
+    # Voxel size is magnified to obtain detector pixel size
+    # Convert pixel size from micrometers to mm
+    d_det = (float(metadata["pixel_size"]) * magnification) / 1000.0
+    n_det = np.array([int(metadata["image_height"]), int(metadata["image_width"])])
+    s_det = np.round(n_det * d_det, 4)
 
     # Calculate angular span from theta
-    thetas_deg = np.degrees(proj_metadata["thetas"]) % 360.0
+    thetas_deg = np.degrees(metadata["thetas"]) % 360.0
     total_angle = float(round(thetas_deg.max() - thetas_deg.min(), 2))
     start_angle = float(round(thetas_deg.min(), 2))
 
@@ -41,11 +40,11 @@ def get_scanner_metadata(proj_metadata: dict[str, Any], vol_metadata: dict[str, 
 
     return {
         "mode": "cone",
-        "filter": proj_metadata.get("filter", None),
+        "filter": metadata.get("filter", None),
         "DSD": round(dsd, 4),
         "DSO": round(dso, 4),
-        "nDetector": n_det,
-        "sDetector": s_det,
+        "nDetector": n_det.tolist(),
+        "sDetector": s_det.tolist(),
         "nVoxel": n_voxel.tolist(),
         "sVoxel": s_voxel.tolist(),
         "offOrigin": [0, 0, 0],
@@ -79,7 +78,6 @@ def main() -> None:
     args = parser.parse_args()
 
     proj_metadata = xrmreader.read_metadata(args.projections)
-    vol_metadata = xrmreader.read_metadata(args.volume)
 
     # Preprocess projection data in individual steps
     projections = xrmreader.read_txrm(args.projections)
@@ -90,8 +88,6 @@ def main() -> None:
 
     # Read the 3D reconstructed volume (Z, Y, X)
     volume = xrmreader.read_txrm(args.volume)
-    # (Y, X, Z)
-    volume = volume.transpose(1, 2, 0)
 
     # Read the corresponding angles in radians
     angles = proj_metadata["thetas"]
@@ -150,17 +146,19 @@ def main() -> None:
     np.save(vol_out_path, volume_resized.astype(np.float32))
     print(f"Saved GT 3D volume with shape {volume_resized.shape} to {vol_out_path}")
 
-    scanner_metadata = get_scanner_metadata(proj_metadata=proj_metadata, vol_metadata=vol_metadata)
+    scanner_metadata = get_scanner_metadata(
+        metadata=proj_metadata, vol_shape=volume_resized.shape, vol_zoom=zoom_factors
+    )
     bounding_box = np.array(
         [
             np.array(scanner_metadata["offOrigin"]) - np.array(scanner_metadata["sVoxel"]) / 2,
             np.array(scanner_metadata["offOrigin"]) + np.array(scanner_metadata["sVoxel"]) / 2,
         ]
-    ).tolist()
+    )
 
     r2_metadata = {
         "scanner": scanner_metadata,
-        "bbox": [[-1, -1, -1], [1, 1, 1]],
+        "bbox": bounding_box.tolist(),
         "proj_train": [
             {"file_path": f"proj_train/proj_train_{i}.npy", "angle": float(a)} for i, a in enumerate(train_angles)
         ],
