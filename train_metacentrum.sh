@@ -1,7 +1,7 @@
 
 #!/bin/bash
 #PBS -N r2gs_compression_train
-#PBS -l select=1:ncpus=4:mem=32gb:scratch_local=400gb:ngpus=1:gpu_mem=40gb
+#PBS -l select=1:ncpus=1:mem=32gb:scratch_local=400gb:ngpus=1:gpu_mem=40gb:gpu_cap=compute_70
 #PBS -l walltime=12:00:00
 
 set -euo pipefail
