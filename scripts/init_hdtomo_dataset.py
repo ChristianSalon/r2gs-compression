@@ -95,6 +95,8 @@ def main() -> None:
     volume = xrmreader.read_txrm(args.volume)
     # (Y, X, Z) because r2_gaussian expects volume in this shape
     volume = volume.transpose((1, 2, 0))
+    # Invert all three axis since r2_gaussian expects it
+    volume = volume[::-1, ::-1, ::-1]
 
     # Read the corresponding angles in radians
     angles = proj_metadata["thetas"]
