@@ -37,9 +37,11 @@ def main() -> None:
     sx, sy, sz = args.spacing_x, args.spacing_y, args.spacing_z
 
     volume = load_volume(args.input)
-    nx, ny, nz = volume.shape
+    nz, ny, nx = volume.shape
 
-    mesh = build_grid(volume, spacing=[sx, sy, sz])
+    volume_xyz = np.transpose(volume, (2, 1, 0))
+
+    mesh = build_grid(volume_xyz, spacing=[sx, sy, sz])
     cx, cy, cz = mesh.center
 
     plotter = pv.Plotter(shape=(2, 2), window_size=WINDOW_SIZE)
@@ -49,7 +51,8 @@ def main() -> None:
     # Set half to zero to show the inner structure
     half_volume = volume.copy()
     half_volume[:half_size, :, :] = 0
-    half_mesh = build_grid(half_volume, spacing=[sx, sy, sz])
+    half_volume_xyz = np.transpose(half_volume, (2, 1, 0))
+    half_mesh = build_grid(half_volume_xyz, spacing=[sx, sy, sz])
 
     plotter.subplot(0, 0)
     plotter.add_text("3D Volume", position="upper_left", font_size=10)
