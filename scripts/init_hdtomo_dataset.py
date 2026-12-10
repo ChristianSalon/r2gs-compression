@@ -23,7 +23,8 @@ def get_scanner_metadata(
     # pixel_size is the physical size of one voxel in um
     d_voxel = float(metadata["pixel_size"]) / 1000.0
     # Volume size
-    n_voxel = np.array(vol_shape)
+    # Save volume info as (X, Y, Z) because of r2_gaussian
+    n_voxel = np.array(vol_shape[::-1])
     # Physical volume size
     s_voxel = n_voxel * (d_voxel / np.array(vol_zoom))
 
@@ -92,6 +93,8 @@ def main() -> None:
 
     # Read the 3D reconstructed volume (Z, Y, X)
     volume = xrmreader.read_txrm(args.volume)
+    # (X, Y, Z) because r2_gaussian expects volume in this shape
+    volume = volume.transpose((2, 1, 0))
 
     # Read the corresponding angles in radians
     angles = proj_metadata["thetas"]
