@@ -20,11 +20,11 @@ def get_scanner_metadata(
     magnification = (dso + ddo) / dso
 
     # Volume data is stored as (Z, Y, X)
+    # Save volume info as (Y, X, Z) because of r2_gaussian
     # pixel_size is the physical size of one voxel in um
     d_voxel = float(metadata["pixel_size"]) / 1000.0
     # Volume size
-    # Save volume info as (Y, X, Z) because of r2_gaussian
-    n_voxel = np.array(vol_shape[1], vol_shape[2], vol_shape[0])
+    n_voxel = np.array(vol_shape)
     # Physical volume size
     s_voxel = n_voxel * (d_voxel / np.array(vol_zoom))
 
