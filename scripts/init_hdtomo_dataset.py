@@ -10,7 +10,9 @@ import xrmreader
 from scipy.ndimage import zoom
 
 
-def get_scanner_metadata(metadata: dict[str, Any], vol_shape: list[int], vol_zoom: list[float]) -> dict[str, Any]:
+def get_scanner_metadata(
+    metadata: dict[str, Any], proj_shape: list[int], vol_shape: list[int], vol_zoom: list[float]
+) -> dict[str, Any]:
     dso = float(abs(metadata["source_isocenter_distance"]))
     ddo = float(abs(metadata["detector_isocenter_distance"]))
     dsd = dso + ddo
@@ -28,8 +30,9 @@ def get_scanner_metadata(metadata: dict[str, Any], vol_shape: list[int], vol_zoo
     # Voxel size is magnified to obtain detector pixel size
     # Convert pixel size from micrometers to mm
     d_det = (float(metadata["pixel_size"]) * magnification) / 1000.0
-    n_det = np.array([int(metadata["image_height"]), int(metadata["image_width"])])
-    s_det = np.round(n_det * d_det, 4)
+    n_det = np.array(proj_shape)
+    downsample_factor = np.array([int(metadata["image_height"]), int(metadata["image_width"])]) / np.array(proj_shape)
+    s_det = np.round(n_det * d_det * downsample_factor, 4)
 
     # Calculate angular span from theta
     thetas_deg = np.degrees(metadata["thetas"]) % 360.0
@@ -83,6 +86,7 @@ def main() -> None:
     projections = xrmreader.read_txrm(args.projections)
     projections = xrmreader.divide_by_reference(projections, proj_metadata["reference"])
     projections = xrmreader.revert_shifts(projections, proj_metadata["x-shifts"], proj_metadata["y-shifts"])
+    projections = xrmreader.downsample(projections, spatial_factor=2, angular_factor=1)
     projections = xrmreader.negative_logarithm(projections)
     print(f"Projections shape: {projections.shape}")
 
@@ -147,7 +151,10 @@ def main() -> None:
     print(f"Saved GT 3D volume with shape {volume_resized.shape} to {vol_out_path}")
 
     scanner_metadata = get_scanner_metadata(
-        metadata=proj_metadata, vol_shape=volume_resized.shape, vol_zoom=zoom_factors
+        metadata=proj_metadata,
+        proj_shape=[projections.shape[1], projections.shape[2]],
+        vol_shape=volume_resized.shape,
+        vol_zoom=zoom_factors,
     )
     bounding_box = np.array(
         [
