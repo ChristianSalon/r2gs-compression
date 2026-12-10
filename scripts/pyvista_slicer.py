@@ -27,7 +27,7 @@ def build_grid(volume, spacing=(1.0, 1.0, 1.0)):
 
 def main() -> None:
     # Parse arguments
-    parser = argparse.ArgumentParser(description="3D Volume and XYZ slice viewer")
+    parser = argparse.ArgumentParser(description="Pyvista 3D Volume and XYZ slice viewer")
     parser.add_argument("-i", "--input", type=str, required=True, help="Path to .npy volume")
     parser.add_argument("-sx", "--spacing-x", type=float, default=1.0, help="Volume X-axis spacing")
     parser.add_argument("-sy", "--spacing-y", type=float, default=1.0, help="Volume Y-axis spacing")
